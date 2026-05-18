@@ -17,6 +17,33 @@ CERTS_DIR="$PROJECT_DIR/certs"
 # Certificate configuration
 CERT_VALIDITY_DAYS=365
 KEYSTORE_PASSWORD="registry123"
+
+# Crypto agility: private-key algorithm/size are configurable via environment
+# variables instead of being hardcoded to RSA 2048. Defaults preserve the
+# historical behavior. Examples:
+#   CERT_KEY_ALGORITHM=RSA CERT_KEY_SIZE=4096 ./scripts/generate-certs.sh
+#   CERT_KEY_ALGORITHM=EC  CERT_KEY_EC_CURVE=prime256v1 ./scripts/generate-certs.sh
+CERT_KEY_ALGORITHM="${CERT_KEY_ALGORITHM:-RSA}"
+CERT_KEY_SIZE="${CERT_KEY_SIZE:-2048}"
+CERT_KEY_EC_CURVE="${CERT_KEY_EC_CURVE:-prime256v1}"
+
+# Generate a private key using the configured algorithm (crypto agility).
+generate_private_key() {
+    local out_file="$1"
+    case "$CERT_KEY_ALGORITHM" in
+        RSA|rsa)
+            openssl genrsa -out "$out_file" "$CERT_KEY_SIZE"
+            ;;
+        EC|ec)
+            openssl ecparam -name "$CERT_KEY_EC_CURVE" -genkey -noout -out "$out_file"
+            ;;
+        *)
+            echo "ERROR: Unsupported CERT_KEY_ALGORITHM='$CERT_KEY_ALGORITHM' (expected RSA or EC)" >&2
+            exit 1
+            ;;
+    esac
+}
+
 REGISTRY_KEY_ALIAS="registry"
 KEYCLOAK_KEY_ALIAS="keycloak"
 REGISTRY_CERT_CN="localhost"
@@ -38,6 +65,7 @@ echo "  Common Name: $KEYCLOAK_CERT_CN"
 echo "  Subject Alt Names: $KEYCLOAK_CERT_SAN"
 echo "  Validity: $CERT_VALIDITY_DAYS days"
 echo ""
+echo "Key Algorithm: $CERT_KEY_ALGORITHM (RSA size: $CERT_KEY_SIZE / EC curve: $CERT_KEY_EC_CURVE)"
 echo "Keystore Password: $KEYSTORE_PASSWORD"
 echo ""
 
@@ -55,8 +83,8 @@ echo "  Generating Registry Certificates"
 echo "================================================================"
 echo ""
 
-echo "[1/5] Generating registry private key..."
-openssl genrsa -out "$CERTS_DIR/registry-key.pem" 2048
+echo "[1/5] Generating registry private key ($CERT_KEY_ALGORITHM)..."
+generate_private_key "$CERTS_DIR/registry-key.pem"
 echo "  ✓ Private key generated: registry-key.pem"
 echo ""
 
@@ -102,8 +130,8 @@ echo "  Generating Keycloak Certificates"
 echo "================================================================"
 echo ""
 
-echo "[1/4] Generating keycloak private key..."
-openssl genrsa -out "$CERTS_DIR/keycloak-key.pem" 2048
+echo "[1/4] Generating keycloak private key ($CERT_KEY_ALGORITHM)..."
+generate_private_key "$CERTS_DIR/keycloak-key.pem"
 echo "  ✓ Private key generated: keycloak-key.pem"
 echo ""
 
@@ -143,8 +171,8 @@ KAFKA_KEY_ALIAS="kafka"
 KAFKA_CERT_CN="scenario4-kafka"
 KAFKA_CERT_SAN="DNS:localhost,DNS:scenario4-kafka,DNS:kafka,IP:127.0.0.1"
 
-echo "[1/5] Generating kafka private key..."
-openssl genrsa -out "$CERTS_DIR/kafka-key.pem" 2048
+echo "[1/5] Generating kafka private key ($CERT_KEY_ALGORITHM)..."
+generate_private_key "$CERTS_DIR/kafka-key.pem"
 echo "  ✓ Private key generated: kafka-key.pem"
 echo ""
 

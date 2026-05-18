@@ -183,6 +183,15 @@ EMAIL="ewittman@ibm.com"
 OUTPUT_DIR="./certificates"
 NAMESPACE="certbot"
 
+# Crypto agility: make the certificate key type/size explicit and configurable
+# instead of relying on certbot's implicit default. Defaults preserve the
+# historical behavior (RSA 2048). Override via environment variables, e.g.:
+#   CERT_KEY_TYPE=ecdsa CERT_ELLIPTIC_CURVE=secp384r1 ./install-tls-cert.sh
+#   CERT_KEY_TYPE=rsa   CERT_RSA_KEY_SIZE=4096        ./install-tls-cert.sh
+CERT_KEY_TYPE="${CERT_KEY_TYPE:-rsa}"
+CERT_RSA_KEY_SIZE="${CERT_RSA_KEY_SIZE:-2048}"
+CERT_ELLIPTIC_CURVE="${CERT_ELLIPTIC_CURVE:-secp256r1}"
+
 while [[ $# -gt 0 ]]; do
     case $1 in
         --cluster)
@@ -338,7 +347,16 @@ fi
 
 # Run certbot command
 echo "Running certbot to generate certificate for domain: $DOMAIN"
-CERTBOT_CMD="certbot certonly --dns-route53 -d \"$DOMAIN\" --agree-tos --email \"$EMAIL\" --non-interactive --config-dir /etc/letsencrypt --work-dir /var/lib/letsencrypt --logs-dir /var/log/letsencrypt"
+# Build explicit, configurable key-type arguments (crypto agility) instead of
+# relying on certbot's implicit default key type/size.
+CERTBOT_KEY_ARGS="--key-type $CERT_KEY_TYPE"
+if [ "$CERT_KEY_TYPE" = "rsa" ]; then
+    CERTBOT_KEY_ARGS="$CERTBOT_KEY_ARGS --rsa-key-size $CERT_RSA_KEY_SIZE"
+else
+    CERTBOT_KEY_ARGS="$CERTBOT_KEY_ARGS --elliptic-curve $CERT_ELLIPTIC_CURVE"
+fi
+echo "Certificate key configuration: $CERTBOT_KEY_ARGS"
+CERTBOT_CMD="certbot certonly --dns-route53 -d \"$DOMAIN\" $CERTBOT_KEY_ARGS --agree-tos --email \"$EMAIL\" --non-interactive --config-dir /etc/letsencrypt --work-dir /var/lib/letsencrypt --logs-dir /var/log/letsencrypt"
 echo "Executing: $CERTBOT_CMD"
 
 if kubectl exec certbot-pod -n "$NAMESPACE" -- sh -c "$CERTBOT_CMD"; then

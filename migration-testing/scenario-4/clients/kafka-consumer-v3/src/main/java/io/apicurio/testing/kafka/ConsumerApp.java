@@ -87,9 +87,12 @@ public class ConsumerApp {
      * @return configured Kafka consumer
      */
     private static KafkaConsumer<String, GreetingMessage> createConsumer(String kafkaBootstrap, String registryUrl) {
-        // Configure SSL truststore for Registry (HTTPS) and Keycloak (OAuth)
+        // Configure SSL truststore for Registry (HTTPS) and Keycloak (OAuth).
+        // Path, password and type are externalized so the TLS layer is swappable
+        // (e.g. JKS -> PKCS12) without code changes (crypto agility).
         String trustStorePath = System.getenv("TRUSTSTORE_PATH");
         String trustStorePassword = System.getenv().getOrDefault("TRUSTSTORE_PASSWORD", "registry123");
+        String trustStoreType = System.getenv().getOrDefault("TRUSTSTORE_TYPE", "JKS");
 
         Properties props = new Properties();
 
@@ -127,15 +130,16 @@ public class ConsumerApp {
         if (trustStorePath != null && !trustStorePath.isEmpty()) {
             System.setProperty("javax.net.ssl.trustStore", trustStorePath);
             System.setProperty("javax.net.ssl.trustStorePassword", trustStorePassword);
-            System.out.println("SSL TrustStore configured: " + trustStorePath);
+            System.setProperty("javax.net.ssl.trustStoreType", trustStoreType);
+            System.out.println("SSL TrustStore configured: " + trustStorePath + " (type: " + trustStoreType + ")");
         }
 
         // Configure trust store client properties (needed for Apicurio Registry SDK)
         if (trustStorePath != null && !trustStorePath.isEmpty()) {
             props.put(SerdeConfig.TLS_TRUSTSTORE_LOCATION, trustStorePath);
             props.put(SerdeConfig.TLS_TRUSTSTORE_PASSWORD, trustStorePassword);
-            props.put(SerdeConfig.TLS_TRUSTSTORE_TYPE, "JKS");
-            System.out.println("SSL TrustStore configured: " + trustStorePath);
+            props.put(SerdeConfig.TLS_TRUSTSTORE_TYPE, trustStoreType);
+            System.out.println("SSL TrustStore configured: " + trustStorePath + " (type: " + trustStoreType + ")");
         }
 
         // Use Java reflection as the Avro Datum Provider

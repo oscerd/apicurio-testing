@@ -64,14 +64,18 @@ public class ProducerApp {
      * @return configured Kafka producer
      */
     private static Producer<String, GreetingMessage> createProducer(String kafkaBootstrap, String registryUrl) {
-        // Configure SSL truststore for Registry (HTTPS) and Keycloak (OAuth)
+        // Configure SSL truststore for Registry (HTTPS) and Keycloak (OAuth).
+        // Path, password and type are externalized so the TLS layer is swappable
+        // (e.g. JKS -> PKCS12) without code changes (crypto agility).
         String trustStorePath = System.getenv("TRUSTSTORE_PATH");
         String trustStorePassword = System.getenv().getOrDefault("TRUSTSTORE_PASSWORD", "registry123");
+        String trustStoreType = System.getenv().getOrDefault("TRUSTSTORE_TYPE", "JKS");
 
         if (trustStorePath != null && !trustStorePath.isEmpty()) {
             System.setProperty("javax.net.ssl.trustStore", trustStorePath);
             System.setProperty("javax.net.ssl.trustStorePassword", trustStorePassword);
-            System.out.println("SSL TrustStore configured: " + trustStorePath);
+            System.setProperty("javax.net.ssl.trustStoreType", trustStoreType);
+            System.out.println("SSL TrustStore configured: " + trustStorePath + " (type: " + trustStoreType + ")");
         }
 
         Properties props = new Properties();

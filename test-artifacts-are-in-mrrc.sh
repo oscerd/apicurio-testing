@@ -117,20 +117,22 @@ if [[ -d "$LOCAL_RH_REPO_PATH" ]]; then
         done
 
         if [[ "$found" == "true" ]]; then
-            # For .md5 files, also check that the content matches
-            if [[ "$clean_path" == *.md5 ]]; then
-                local_md5_content=$(cat "$file" | tr -d '[:space:]')
-                remote_md5_content=$(curl -s -f "$url" | tr -d '[:space:]')
+            # For SHA-256/SHA-512 checksum sidecars, also verify the published
+            # checksum content matches. SHA-256/512 are used for the integrity
+            # comparison instead of the classically-broken MD5.
+            if [[ "$clean_path" == *.sha256 || "$clean_path" == *.sha512 ]]; then
+                local_checksum_content=$(cat "$file" | tr -d '[:space:]')
+                remote_checksum_content=$(curl -s -f "$url" | tr -d '[:space:]')
 
-                if [[ "$local_md5_content" == "$remote_md5_content" ]]; then
-                    success "[$total_files/$total_file_count - ${percentage}%] ✓ Found: $clean_path (MD5 content matches)"
+                if [[ "$local_checksum_content" == "$remote_checksum_content" ]]; then
+                    success "[$total_files/$total_file_count - ${percentage}%] ✓ Found: $clean_path (SHA checksum content matches)"
                     ((found_files++))
                 else
-                    error "[$total_files/$total_file_count - ${percentage}%] ✗ MD5 content mismatch: $clean_path"
-                    error "  Local:  $local_md5_content"
-                    error "  Remote: $remote_md5_content"
+                    error "[$total_files/$total_file_count - ${percentage}%] ✗ SHA checksum content mismatch: $clean_path"
+                    error "  Local:  $local_checksum_content"
+                    error "  Remote: $remote_checksum_content"
                     ((missing_files++))
-                    missing_files_list+=("$clean_path (MD5 content mismatch)")
+                    missing_files_list+=("$clean_path (SHA checksum content mismatch)")
                 fi
             else
                 success "[$total_files/$total_file_count - ${percentage}%] ✓ Found: $clean_path"
