@@ -16,13 +16,38 @@ CERTS_DIR="$PROJECT_DIR/certs"
 
 # Certificate configuration
 CERT_VALIDITY_DAYS=365
-KEYSTORE_PASSWORD="registry123"
+# Keystore/truststore password — externalized so a secret can be injected via
+# the environment; defaults to the legacy value for local/dev runs.
+KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-registry123}"
+# Crypto-agility: the certificate key algorithm and size are configurable via
+# the environment so post-quantum / hybrid keys (e.g. ML-DSA-65) can be adopted
+# without editing this script once OpenSSL/keytool can issue them. Defaults
+# preserve the existing classical RSA-2048 behavior.
+CERT_KEY_ALGORITHM="${CERT_KEY_ALGORITHM:-RSA}"
+CERT_KEY_BITS="${CERT_KEY_BITS:-2048}"
+# Kafka keystore output format (keytool -importkeystore -deststoretype).
+# Defaults to JKS to match the current consumers; set to PKCS12 once they
+# support it.
+KAFKA_KEYSTORE_TYPE="${KAFKA_KEYSTORE_TYPE:-JKS}"
 REGISTRY_KEY_ALIAS="registry"
 KEYCLOAK_KEY_ALIAS="keycloak"
 REGISTRY_CERT_CN="localhost"
 KEYCLOAK_CERT_CN="localhost"
 REGISTRY_CERT_SAN="DNS:localhost,DNS:scenario4-registry-v2,DNS:scenario4-registry-v3,IP:127.0.0.1"
 KEYCLOAK_CERT_SAN="DNS:localhost,DNS:scenario4-keycloak,IP:127.0.0.1"
+
+# generate_private_key <output-file>
+# Generates a TLS private key using the configured algorithm. For RSA the
+# configured key size is applied; other algorithms (e.g. EC, ML-DSA) are
+# selected by name via genpkey and ignore CERT_KEY_BITS.
+generate_private_key() {
+    local out_file="$1"
+    if [ "$CERT_KEY_ALGORITHM" = "RSA" ]; then
+        openssl genrsa -out "$out_file" "$CERT_KEY_BITS"
+    else
+        openssl genpkey -algorithm "$CERT_KEY_ALGORITHM" -out "$out_file"
+    fi
+}
 
 echo "================================================================"
 echo "  Generating SSL Certificates for Scenario 4"
@@ -56,7 +81,7 @@ echo "================================================================"
 echo ""
 
 echo "[1/5] Generating registry private key..."
-openssl genrsa -out "$CERTS_DIR/registry-key.pem" 2048
+generate_private_key "$CERTS_DIR/registry-key.pem"
 echo "  ✓ Private key generated: registry-key.pem"
 echo ""
 
@@ -103,7 +128,7 @@ echo "================================================================"
 echo ""
 
 echo "[1/4] Generating keycloak private key..."
-openssl genrsa -out "$CERTS_DIR/keycloak-key.pem" 2048
+generate_private_key "$CERTS_DIR/keycloak-key.pem"
 echo "  ✓ Private key generated: keycloak-key.pem"
 echo ""
 
@@ -144,7 +169,7 @@ KAFKA_CERT_CN="scenario4-kafka"
 KAFKA_CERT_SAN="DNS:localhost,DNS:scenario4-kafka,DNS:kafka,IP:127.0.0.1"
 
 echo "[1/5] Generating kafka private key..."
-openssl genrsa -out "$CERTS_DIR/kafka-key.pem" 2048
+generate_private_key "$CERTS_DIR/kafka-key.pem"
 echo "  ✓ Private key generated: kafka-key.pem"
 echo ""
 
@@ -172,7 +197,7 @@ keytool -importkeystore \
     -srcstoretype PKCS12 \
     -srcstorepass "$KEYSTORE_PASSWORD" \
     -destkeystore "$CERTS_DIR/kafka.keystore.jks" \
-    -deststoretype JKS \
+    -deststoretype "$KAFKA_KEYSTORE_TYPE" \
     -deststorepass "$KEYSTORE_PASSWORD" \
     -noprompt
 

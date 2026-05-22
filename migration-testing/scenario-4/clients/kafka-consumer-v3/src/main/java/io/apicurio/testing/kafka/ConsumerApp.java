@@ -90,6 +90,10 @@ public class ConsumerApp {
         // Configure SSL truststore for Registry (HTTPS) and Keycloak (OAuth)
         String trustStorePath = System.getenv("TRUSTSTORE_PATH");
         String trustStorePassword = System.getenv().getOrDefault("TRUSTSTORE_PASSWORD", "registry123");
+        // Truststore type is configurable for crypto-agility; defaults to JKS to
+        // match the bundled truststore. The configured type must match the actual
+        // store format (a PKCS12 KeyStore cannot read a JKS file).
+        String trustStoreType = System.getenv().getOrDefault("TRUSTSTORE_TYPE", "JKS");
 
         Properties props = new Properties();
 
@@ -134,7 +138,7 @@ public class ConsumerApp {
         if (trustStorePath != null && !trustStorePath.isEmpty()) {
             props.put(SerdeConfig.TLS_TRUSTSTORE_LOCATION, trustStorePath);
             props.put(SerdeConfig.TLS_TRUSTSTORE_PASSWORD, trustStorePassword);
-            props.put(SerdeConfig.TLS_TRUSTSTORE_TYPE, "JKS");
+            props.put(SerdeConfig.TLS_TRUSTSTORE_TYPE, trustStoreType);
             System.out.println("SSL TrustStore configured: " + trustStorePath);
         }
 

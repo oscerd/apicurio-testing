@@ -16,10 +16,31 @@ CERTS_DIR="$PROJECT_DIR/certs"
 
 # Certificate configuration
 CERT_VALIDITY_DAYS=365
-KEYSTORE_PASSWORD="registry123"
+# Keystore/truststore password — externalized so a secret can be injected via
+# the environment; defaults to the legacy value for local/dev runs.
+KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-registry123}"
+# Crypto-agility: the certificate key algorithm and size are configurable via
+# the environment so post-quantum / hybrid keys (e.g. ML-DSA-65) can be adopted
+# without editing this script once OpenSSL/keytool can issue them. Defaults
+# preserve the existing classical RSA-2048 behavior.
+CERT_KEY_ALGORITHM="${CERT_KEY_ALGORITHM:-RSA}"
+CERT_KEY_BITS="${CERT_KEY_BITS:-2048}"
 KEY_ALIAS="registry"
 CERT_CN="localhost"
 CERT_SAN="DNS:localhost,DNS:scenario3-registry-v2,DNS:scenario3-registry-v3,IP:127.0.0.1"
+
+# generate_private_key <output-file>
+# Generates a TLS private key using the configured algorithm. For RSA the
+# configured key size is applied; other algorithms (e.g. EC, ML-DSA) are
+# selected by name via genpkey and ignore CERT_KEY_BITS.
+generate_private_key() {
+    local out_file="$1"
+    if [ "$CERT_KEY_ALGORITHM" = "RSA" ]; then
+        openssl genrsa -out "$out_file" "$CERT_KEY_BITS"
+    else
+        openssl genpkey -algorithm "$CERT_KEY_ALGORITHM" -out "$out_file"
+    fi
+}
 
 echo "================================================================"
 echo "  Generating SSL Certificates for Scenario 3"
@@ -39,7 +60,7 @@ mkdir -p "$CERTS_DIR"
 rm -f "$CERTS_DIR"/*
 
 echo "[1/5] Generating private key..."
-openssl genrsa -out "$CERTS_DIR/registry-key.pem" 2048
+generate_private_key "$CERTS_DIR/registry-key.pem"
 echo "  ✓ Private key generated: registry-key.pem"
 echo ""
 
